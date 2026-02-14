@@ -9,6 +9,6 @@ test:
   image: python:3.12
   script:
     - pip install --no-cache-dir flask requests pytest
-    - pytest test_crypto_monitor.py
+    - pytest hm3/test_crypto_monitor.py
   tags:
     - maga
