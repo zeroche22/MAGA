@@ -20,6 +20,7 @@ deploy_prod:
     - chmod 400 $SSH_PRIVATE_KEY
     - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no ubuntu@$EC2_IP "mkdir -p $DEST_DIR"
     - rsync -avz -e "ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no" ./hm3/ ubuntu@$EC2_IP:$DEST_DIR/
+    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no ubuntu@$EC2_IP "pip install -r $DEST_DIR/requirements.txt --break-system-packages"
     - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no ubuntu@$EC2_IP "sudo systemctl daemon-reload && sudo systemctl restart maga"
     - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no ubuntu@$EC2_IP "systemctl status maga --no-pager"
 
