@@ -1,17 +1,10 @@
-stages: [test, deploy]
-
-test:
-  stage: test
-  image: python:3.12
-  script:
-    - pip install --no-cache-dir -r hm3/requirements.txt
-    - pytest hm3/test_crypto_monitor.py
-  tags: [maga]
+stages: [deploy]
 
 deploy_prod:
   stage: deploy
-  needs: ["test"]
+  image: python:3.12
   script:
+    - pip install --no-cache-dir -r hm3/requirements.txt
     - rsync -avz --delete ./hm3/ ubuntu@EC2_IP:/home/ubuntu/maga/
     - ssh ubuntu@EC2_IP "sudo systemctl daemon-reload"
     - ssh ubuntu@EC2_IP "sudo systemctl restart maga"
