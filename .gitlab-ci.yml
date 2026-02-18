@@ -5,7 +5,8 @@ stages:
 test_job:
   stage: test
   script:
-    - echo "Running tests..."
+    - python3 -m venv venv
+    - source venv/bin/activate
     - pip install --no-cache-dir -r hm3/requirements.txt
     - pytest hm3/test_crypto_monitor.py
   tags:
