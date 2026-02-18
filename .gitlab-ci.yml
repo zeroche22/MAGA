@@ -11,6 +11,7 @@ test_job:
     - pytest hm3/test_crypto_monitor.py
   tags:
     - maga
+    
 deploy_prod:
   stage: deploy
   needs: ["test_job"]
