@@ -1,19 +1,28 @@
-stages: [test, deploy]
+stages:
+  - test
+  - deploy
 
-test:
+test_job:
   stage: test
-  image: python:3.12
   script:
+    - echo "Running tests..."
     - pip install --no-cache-dir -r hm3/requirements.txt
     - pytest hm3/test_crypto_monitor.py
-  tags: [maga]
-
+  tags:
+    - maga
 deploy_prod:
   stage: deploy
-  needs: ["test"]
+  needs: ["test_job"]
+  variables:
+    DEST_DIR: "/home/ubuntu/maga"
   script:
-    - rsync -avz --delete ./hm3/ ubuntu@EC2_IP:/home/ubuntu/maga/
-    - ssh ubuntu@EC2_IP "sudo systemctl daemon-reload"
-    - ssh ubuntu@EC2_IP "sudo systemctl restart maga"
-  tags: [maga]
-  only: [main]
+    - chmod 400 $SSH_PRIVATE_KEY
+    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no ubuntu@$EC2_IP "mkdir -p $DEST_DIR"
+    - rsync -avz -e "ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no" ./hm3/ ubuntu@$EC2_IP:$DEST_DIR/
+    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no ubuntu@$EC2_IP "sudo systemctl daemon-reload && sudo systemctl restart maga"
+    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no ubuntu@$EC2_IP "systemctl status maga --no-pager"
+
+  tags:
+    - maga
+  only:
+    - main
