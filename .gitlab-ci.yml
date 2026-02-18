@@ -27,3 +27,4 @@ deploy_prod:
     - maga
   only:
     - main
+    -
