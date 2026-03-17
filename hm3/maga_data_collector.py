@@ -1,13 +1,10 @@
-import time
-import threading
-import logging
 import os
-import subprocess
 import requests
-from flask import Flask
+import logging
+from flask import Flask, render_template_string
 
 COIN_ID = 'maga'
-PORT = 2222
+PORT = int(os.environ.get("PORT", 2222))
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')
 logger = logging.getLogger()
@@ -15,49 +12,53 @@ logger = logging.getLogger()
 app = Flask(__name__)
 
 def get_crypto_price():
+    """Запитує ціну з API тільки в момент виклику"""
     try:
         url = f"https://api.coingecko.com/api/v3/simple/price?ids={COIN_ID}&vs_currencies=usd"
         response = requests.get(url, timeout=10)
         data = response.json()
-        price = data[COIN_ID]['usd']
-        return float(price)
+        if COIN_ID in data:
+            price = data[COIN_ID]['usd']
+            logger.info(f"Ціна {COIN_ID} успішно отримана: ${price}")
+            return f"${price}"
+        return "Ціна не знайдена"
     except Exception as e:
-        logger.error(f"API Error ({COIN_ID}): {e}")
-        return None
-
-def background_worker():
-    while True:
-        price = get_crypto_price()
-        if price:
-            logger.info(f"HEARTBEAT: Service is alive. {COIN_ID} Price: ${price}")
-        else:
-            logger.info(f"HEARTBEAT: Service is alive (No data for {COIN_ID})")
-        time.sleep(60)
+        logger.error(f"Помилка API: {e}")
+        return "Помилка підключення"
 
 @app.route('/')
-def logs():
-    try:
-        cmd = ['journalctl', '-u', 'maga', '-n', '100', '--no-pager', '--reverse']
-        result = subprocess.check_output(cmd, text=True)
-        html_content = f"""
-        <html>
-        <head><title>Crypto Monitor - {COIN_ID}</title></head>
-        <body style="font-family: sans-serif; padding: 20px;">
-            <h1>Monitor: {COIN_ID.upper()}</h1>
-            <h3>Last 100 Logs:</h3>
-            <pre style="background-color: #f4f4f4; padding: 15px; border-radius: 5px; overflow-x: auto;">{result}</pre>
-        </body>
-        </html>
-        """
-        return html_content
-    except Exception as e:
-        return f"<h3>Error reading logs: {e}</h3>"
-
-@app.route('/kill')
-def kill_process():
-    logger.critical("!!! KILL command received. Service is restarting... !!!")
-    os._exit(1)
+def index():
+    current_price = get_crypto_price()
+    
+    html_template = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>MAGA Price Tracker</title>
+        <meta charset="utf-8">
+        <style>
+            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; padding-top: 100px; background: #121212; color: white; }
+            .container { background: #1e1e1e; padding: 40px; border-radius: 20px; display: inline-block; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #333; }
+            h1 { color: #ff4500; margin-bottom: 10px; }
+            .price { font-size: 48px; font-weight: bold; color: #00ff00; margin: 20px 0; }
+            button { padding: 15px 30px; font-size: 18px; cursor: pointer; background: #ff4500; color: white; border: none; border-radius: 10px; transition: 0.3s; }
+            button:hover { background: #ff5722; transform: scale(1.05); }
+            .info { color: #888; font-size: 14px; margin-top: 20px; }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>{{ coin_id|upper }} Tracker</h1>
+            <div class="price">{{ price }}</div>
+            <form action="/">
+                <button type="submit">ОНОВИТИ ЦІНУ</button>
+            </form>
+            <p class="info">Дані оновлюються лише за вашим запитом (CoinGecko API)</p>
+        </div>
+    </body>
+    </html>
+    """
+    return render_template_string(html_template, coin_id=COIN_ID, price=current_price)
 
 if __name__ == '__main__':
-    threading.Thread(target=background_worker, daemon=True).start()
     app.run(host='0.0.0.0', port=PORT)
